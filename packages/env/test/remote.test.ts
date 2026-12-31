@@ -149,6 +149,12 @@ describe("RemoteExecutionEnv", () => {
 		expect(Date.now() - started).toBeLessThan(3000);
 	});
 
+	it("fails commands given stdin, which the daemon protocol does not carry", async () => {
+		const { env } = environment();
+		const result = await env.exec(["cat"], { stdin: "hello" }, context);
+		expect(result).toMatchObject({ ok: false, error: { code: "unknown" } });
+	});
+
 	// #11613. Unix only, as for NodeExecutionEnv: the shell is `sh -c`, which Windows has as Git Bash at best.
 	it.skipIf(process.platform === "win32")(
 		"gives the exit code and run time of a command that exited before a timeout its background output reached",

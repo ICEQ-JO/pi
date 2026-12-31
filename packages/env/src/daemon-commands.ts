@@ -88,6 +88,9 @@ export class DaemonCommands {
 	): Promise<Result<ShellExecResult, ExecutionError>> {
 		const signal = context.abortSignal;
 		if (signal?.aborted) return err(new ExecutionError("aborted", "aborted"));
+		if (options?.stdin !== undefined) {
+			return err(new ExecutionError("unknown", "The pi-env daemon cannot pass stdin to a command"));
+		}
 		const timeout = options?.timeout;
 		if (timeout !== undefined) {
 			if (!Number.isFinite(timeout) || timeout <= 0) {
