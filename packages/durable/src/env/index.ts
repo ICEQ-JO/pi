@@ -386,6 +386,8 @@ export interface ShellExecOptions {
 	env?: Record<string, string>;
 	inheritEnv?: boolean;
 	timeout?: number;
+	/** Written to the command's stdin, which is then closed. Without it the command reads an empty stdin. */
+	stdin?: string | Uint8Array;
 	/**
 	 * Every decoded chunk of stdout and stderr as it arrives, in arrival order, with the stream it came from: raw,
 	 * unbounded, and unthrottled. Each stream is decoded separately, so a character split across chunks survives.

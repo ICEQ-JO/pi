@@ -665,6 +665,41 @@ describe("NodeExecutionEnv shell", () => {
 		if (process.platform !== "win32") expect(collected.output).toBe(`${await realpath(root)}:ok`);
 	});
 
+	it("writes stdin to the command and closes it", async () => {
+		const root = createTempDir();
+		const env = new NodeExecutionEnv({ cwd: root });
+		const text = await collectShellOutput(env, "cat", { stdin: "one\ntwo" }, BACKGROUND_CONTEXT);
+		expect(getOrThrow(text.result).exitCode).toBe(0);
+		expect(text.output).toBe("one\ntwo");
+
+		const bytes = Uint8Array.from([0, 1, 255]);
+		let raw = "";
+		const result = await env.exec(
+			["cat"],
+			{
+				stdin: bytes,
+				onOutput: (chunk) => {
+					raw += chunk;
+				},
+			},
+			BACKGROUND_CONTEXT,
+		);
+		expect(getOrThrow(result).exitCode).toBe(0);
+		expect(raw).toBe(new TextDecoder().decode(bytes));
+	});
+
+	it("gives a command without stdin an empty stdin and survives one that stops reading early", async () => {
+		const root = createTempDir();
+		const env = new NodeExecutionEnv({ cwd: root });
+		const empty = await collectShellOutput(env, "cat", undefined, BACKGROUND_CONTEXT);
+		expect(getOrThrow(empty.result).exitCode).toBe(0);
+		expect(empty.output).toBe("");
+
+		const early = await collectShellOutput(env, "head -c 1", { stdin: "x".repeat(1024 * 1024) }, BACKGROUND_CONTEXT);
+		expect(getOrThrow(early.result).exitCode).toBe(0);
+		expect(early.output).toBe("x");
+	});
+
 	it.each([
 		["a missing override preserves the base value", undefined, "x:/stale/parent.jsonl"],
 		["an empty override shadows the base value", { PI_SESSION_FILE: "" }, "x:"],

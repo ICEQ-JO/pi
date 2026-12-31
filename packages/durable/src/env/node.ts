@@ -722,6 +722,14 @@ export class NodeExecutionEnv implements ExecutionEnv {
 			const shellConfig = await getShellConfig(this.shellPath);
 			if (!shellConfig.ok) return shellConfig;
 			const transport = shellConfig.value.commandTransport ?? "argv";
+			if (transport === "stdin" && options?.stdin !== undefined) {
+				return err(
+					new ExecutionError(
+						"unknown",
+						"This shell reads the command from stdin, so exec cannot write stdin input",
+					),
+				);
+			}
 			program = shellConfig.value.shell;
 			args = transport === "argv" ? [...shellConfig.value.args, command] : shellConfig.value.args;
 			stdinCommand = transport === "stdin" ? command : undefined;
@@ -866,16 +874,18 @@ export class NodeExecutionEnv implements ExecutionEnv {
 						envCommand === undefined ? options?.env : { ...options?.env, [SHELL_COMMAND_ENV_VAR]: envCommand },
 						options?.inheritEnv,
 					),
-					stdio: [stdinCommand === undefined ? "ignore" : "pipe", "pipe", "pipe"],
+					stdio: [stdinCommand === undefined && options?.stdin === undefined ? "ignore" : "pipe", "pipe", "pipe"],
 					windowsHide: true,
 				});
 				// The process runs once spawn() returns: its run time and the deadline count from here, not from after the
 				// setup below, and not the work of spawn() itself.
 				startedAt = performance.now();
 				if (child.pid) this.activeChildPids.add(child.pid);
-				if (stdinCommand !== undefined) {
+				const input = stdinCommand ?? options?.stdin;
+				if (input !== undefined) {
+					// A command that exits before reading its input closes the pipe, which is not an error for the caller.
 					child.stdin?.on("error", () => {});
-					child.stdin?.end(stdinCommand);
+					child.stdin?.end(input);
 				}
 			} catch (error) {
 				const cause = toError(error);
